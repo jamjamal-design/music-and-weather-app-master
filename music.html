@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ayanfe Music App</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-top: 30px;
+            letter-spacing: 2px;
+        }
+
+        .music-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 2rem;
+            margin: 40px auto;
+            max-width: 1200px;
+        }
+
+        .music-card {
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            width: 260px;
+            padding: 24px 18px 18px 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+            animation: popIn 0.7s cubic-bezier(.68, -0.55, .27, 1.55);
+        }
+
+        .music-card:hover {
+            transform: scale(1.05) rotate(-2deg);
+            box-shadow: 0 16px 32px rgba(0, 0, 0, 0.18);
+        }
+
+        @keyframes popIn {
+            0% {
+                transform: scale(0.7) rotate(-10deg);
+                opacity: 0;
+            }
+
+            100% {
+                transform: scale(1) rotate(0);
+                opacity: 1;
+            }
+        }
+
+        .cover {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 15px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 12px rgba(252, 182, 159, 0.2);
+        }
+
+        .title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #f76b1c;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .artist {
+            font-size: 1rem;
+            color: #333;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .play-btn {
+            background: linear-gradient(90deg, #f76b1c 0%, #fad961 100%);
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            color: #fff;
+            font-size: 1.6rem;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(247, 107, 28, 0.18);
+            transition: background 0.2s, transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .play-btn:active {
+            background: linear-gradient(90deg, #fad961 0%, #f76b1c 100%);
+            transform: scale(0.95);
+        }
+
+        .audio-player {
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .music-container {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🎵 Ayanfe Music App 🎵</h1>
+    <div class="music-container" id="musicContainer"></div>
+    <script>
+        const API_URL = "https://musicapi-19wk.onrender.com/music/myAPI";
+        const musicContainer = document.getElementById('musicContainer');
+        // let currentAudio = null;
+
+        async function fetchMusic() {
+            try {
+                const res = await fetch(API_URL);
+                const songs = await res.json();
+                renderMusic(songs);
+            } catch (err) {
+                musicContainer.innerHTML = '<p style="color:red;">Failed to load music. Please try again later.</p>';
+            }
+        }
+
+        let currentAudio = null;
+        function renderMusic(songs) {
+            musicContainer.innerHTML = '';
+            songs.forEach(song => {
+                const card = document.createElement('div');
+                card.className = 'music-card';
+
+                card.innerHTML = `
+            <div style="display: flex; align-items: center; width: 100%;">
+            <img src="${song.songImage || 'https://via.placeholder.com/60x60?text=No+Cover'}" class="cover" alt="cover" style="width:60px;height:60px;object-fit:cover;border-radius:8px;box-shadow:none;margin:0 16px 0 0;">
+            <div style="flex:1;">
+                <div class="title" style="font-size:1.1rem;text-align:left;margin-bottom:2px;">${song.songTitle || 'Unknown Title'}</div>
+                <div class="artist" style="font-size:0.95rem;color:#666;text-align:left;margin-bottom:2px;">${song.artistName || 'Unknown Artist'}</div>
+                <div class="album" style="font-size:0.85rem;color:#aaa;text-align:left;">${song.albumName ? song.albumName : ''}</div>
+            </div>
+            <button class="play-btn" title="Play" style="margin-left:12px;">
+                <span>&#9658;</span>
+            </button>
+            </div>
+            <audio class="audio-player" src="${song.songUrl || ''}" preload="none" style="width:100%;margin-top:8px;"></audio>
+        `;
+
+                // Play button logic
+                const playBtn = card.querySelector('.play-btn');
+                const audio = card.querySelector('.audio-player');
+                playBtn.addEventListener('click', () => {
+                    if (currentAudio && currentAudio !== audio) {
+                        currentAudio.pause();
+                        currentAudio.currentTime = 0;
+                        currentAudio.parentElement.querySelector('.play-btn span').innerHTML = '&#9658;';
+                    }
+                    if (audio.paused) {
+                        audio.play();
+                        playBtn.querySelector('span').innerHTML = '❚❚';
+                        currentAudio = audio;
+                    } else {
+                        audio.pause();
+                        playBtn.querySelector('span').innerHTML = '&#9658;';
+                    }
+                });
+                audio.addEventListener('ended', () => {
+                    playBtn.querySelector('span').innerHTML = '&#9658;';
+                });
+
+                musicContainer.appendChild(card);
+            });
+        }
+
+        fetchMusic();
+    </script>
+</body>
+
+</html>

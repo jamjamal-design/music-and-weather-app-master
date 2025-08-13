@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Ayanfe's Weather App</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%);
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-top: 40px;
+            letter-spacing: 2px;
+            font-size: 2.2rem;
+        }
+        .weather-container {
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            padding: 32px 28px;
+            margin-top: 30px;
+            min-width: 320px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: popIn 0.7s cubic-bezier(.68, -0.55, .27, 1.55);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.7) rotate(-10deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0); opacity: 1; }
+        }
+        .input-group {
+            display: flex;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+        .input-group input {
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            font-size: 1rem;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .input-group input:focus {
+            border: 1.5px solid #66a6ff;
+        }
+        .input-group button {
+            background: linear-gradient(90deg, #66a6ff 0%, #89f7fe 100%);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1rem;
+            padding: 10px 18px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s, transform 0.2s;
+        }
+        .input-group button:active {
+            background: linear-gradient(90deg, #89f7fe 0%, #66a6ff 100%);
+            transform: scale(0.97);
+        }
+        .weather-info {
+            text-align: center;
+            margin-top: 10px;
+            animation: fadeIn 1s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+        .temp {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #66a6ff;
+            margin-bottom: 8px;
+        }
+        .desc {
+            font-size: 1.1rem;
+            color: #555;
+            margin-bottom: 6px;
+        }
+        .city {
+            font-size: 1.2rem;
+            color: #222;
+            font-weight: bold;
+        }
+        .weather-icon {
+            width: 70px;
+            height: 70px;
+            margin-bottom: 8px;
+            animation: bounce 1.2s infinite alternate;
+        }
+        @keyframes bounce {
+            to { transform: translateY(-10px);}
+        }
+        @media (max-width: 500px) {
+            .weather-container { min-width: 90vw; }
+        }
+    </style>
+</head>
+<body>
+    <h1>🌤️ Weather App</h1>
+    <div class="weather-container">
+        <form id="weatherForm" class="input-group">
+            <input type="text" id="cityInput" placeholder="Enter city (e.g. Lagos)" required>
+            <button type="submit">Get Weather</button>
+        </form>
+        <div id="weatherInfo" class="weather-info"></div>
+    </div>
+    <script>
+        // Helper: Get lat/lon from city name using Open-Meteo geocoding
+        async function getCoordinates(city) {
+            const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if (data.results && data.results.length > 0) {
+                return {
+                    lat: data.results[0].latitude,
+                    lon: data.results[0].longitude,
+                    name: data.results[0].name,
+                    country: data.results[0].country
+                };
+            }
+            return null;
+        }
+
+        // Helper: Get weather from lat/lon
+        async function getWeather(lat, lon) {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+            const res = await fetch(url);
+            const data = await res.json();
+            return data.current_weather;
+        }
+
+        // Weather code to emoji/icon
+        function getWeatherIcon(code) {
+            // See: https://open-meteo.com/en/docs#api_form
+            if ([0].includes(code)) return "☀️";
+            if ([1, 2, 3].includes(code)) return "⛅";
+            if ([45, 48].includes(code)) return "🌫️";
+            if ([51, 53, 55, 56, 57, 61, 63, 65, 80, 81, 82].includes(code)) return "🌦️";
+            if ([71, 73, 75, 77, 85, 86].includes(code)) return "❄️";
+            if ([95, 96, 99].includes(code)) return "⛈️";
+            if ([45, 48].includes(code)) return "🌫️";
+            return "🌡️";
+        }
+
+        // Weather code to description
+        function getWeatherDesc(code) {
+            const descs = {
+                0: "Clear sky",
+                1: "Mainly clear",
+                2: "Partly cloudy",
+                3: "Overcast",
+                45: "Fog",
+                48: "Depositing rime fog",
+                51: "Light drizzle",
+                53: "Moderate drizzle",
+                55: "Dense drizzle",
+                56: "Light freezing drizzle",
+                57: "Dense freezing drizzle",
+                61: "Slight rain",
+                63: "Moderate rain",
+                65: "Heavy rain",
+                71: "Slight snow fall",
+                73: "Moderate snow fall",
+                75: "Heavy snow fall",
+                77: "Snow grains",
+                80: "Slight rain showers",
+                81: "Moderate rain showers",
+                82: "Violent rain showers",
+                85: "Slight snow showers",
+                86: "Heavy snow showers",
+                95: "Thunderstorm",
+                96: "Thunderstorm with slight hail",
+                99: "Thunderstorm with heavy hail"
+            };
+            return descs[code] || "Unknown";
+        }
+
+        const form = document.getElementById('weatherForm');
+        const cityInput = document.getElementById('cityInput');
+        const weatherInfo = document.getElementById('weatherInfo');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const city = cityInput.value.trim();
+            weatherInfo.innerHTML = "Loading...";
+            const coords = await getCoordinates(city);
+            if (!coords) {
+                weatherInfo.innerHTML = `<span style="color:red;">City not found.</span>`;
+                return;
+            }
+            const weather = await getWeather(coords.lat, coords.lon);
+            if (!weather) {
+                weatherInfo.innerHTML = `<span style="color:red;">Weather data not found.</span>`;
+                return;
+            }
+            weatherInfo.innerHTML = `
+                <div class="weather-icon" style="font-size:3rem;">${getWeatherIcon(weather.weathercode)}</div>
+                <div class="temp">${weather.temperature}°C</div>
+                <div class="desc">${getWeatherDesc(weather.weathercode)}</div>
+                <div class="city">${coords.name}, ${coords.country}</div>
+                <div style="font-size:0.95rem;color:#888;margin-top:6px;">Wind: ${weather.windspeed} km/h</div>
+            `;
+        });
+    </script>
+</body>
+</html>
